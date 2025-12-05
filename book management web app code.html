@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Book Management App</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      display: flex;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 300px;
+      background: #f8f8f8;
+      padding: 20px;
+      height: 100vh;
+      box-shadow: 2px 0 5px rgba(0,0,0,0.1);
+    }
+
+    .sidebar h2 {
+      margin-top: 0;
+    }
+
+    .sidebar input, .sidebar button {
+      width: 100%;
+      padding: 8px;
+      margin: 5px 0;
+      box-sizing: border-box;
+    }
+
+    /* Main content */
+    .main {
+      flex: 1;
+      padding: 20px;
+    }
+
+    .book-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 15px;
+    }
+
+    .book-card {
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      padding: 10px;
+      text-align: center;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .book-card img {
+      width: 100%;
+      height: 150px;
+      object-fit: cover;
+      margin-bottom: 10px;
+    }
+
+    .book-card button {
+      margin: 3px;
+      padding: 5px 8px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <h2>Add Book</h2>
+    <input type="text" id="title" placeholder="Title">
+    <input type="text" id="author" placeholder="Author">
+    <input type="number" id="price" placeholder="Price">
+    <input type="text" id="cover" placeholder="Cover Image URL">
+    <button id="addBookBtn">Add Book</button>
+  </div>
+
+  <!-- Main Content -->
+  <div class="main">
+    <h2>Book List</h2>
+    <div class="book-grid" id="bookGrid"></div>
+  </div>
+
+  <!-- Firebase Scripts -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+  <script>
+    // ----------------------------
+    // 1️⃣ Firebase Configuration
+    // ----------------------------
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_AUTH_DOMAIN",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_STORAGE_BUCKET",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    const booksCollection = db.collection("books");
+
+    const bookGrid = document.getElementById("bookGrid");
+
+    // ----------------------------
+    // 2️⃣ Render Books
+    // ----------------------------
+    function renderBooks(snapshot) {
+      bookGrid.innerHTML = "";
+
+      if (snapshot.empty) {
+        bookGrid.innerHTML = "<p>No Books Available</p>";
+        return;
+      }
+
+      snapshot.forEach(doc => {
+        const book = doc.data();
+        const id = doc.id;
+
+        const card = document.createElement("div");
+        card.className = "book-card";
+
+        card.innerHTML = `
+          <img src="${book.coverImageURL}" alt="${book.title}">
+          <h3>${book.title}</h3>
+          <p>Author: ${book.author}</p>
+          <p>Price: $${book.price}</p>
+          <button class="updateBtn">Update Author</button>
+          <button class="deleteBtn">Delete</button>
+          <button class="viewBtn">View Details</button>
+        `;
+
+        // Update Author
+        card.querySelector(".updateBtn").onclick = async () => {
+          const newAuthor = prompt("Enter new author name:", book.author);
+          if (newAuthor) {
+            await booksCollection.doc(id).update({ author: newAuthor });
+          }
+        };
+
+        // Delete Book
+        card.querySelector(".deleteBtn").onclick = async () => {
+          await booksCollection.doc(id).delete();
+        };
+
+        // View Details (Optional)
+        card.querySelector(".viewBtn").onclick = () => {
+          alert(`Title: ${book.title}\nAuthor: ${book.author}\nPrice: $${book.price}`);
+        };
+
+        bookGrid.appendChild(card);
+      });
+    }
+
+    // ----------------------------
+    // 3️⃣ Realtime Listener
+    // ----------------------------
+    booksCollection.onSnapshot(snapshot => {
+      renderBooks(snapshot);
+    });
+
+    // ----------------------------
+    // 4️⃣ Add Book
+    // ----------------------------
+    document.getElementById("addBookBtn").addEventListener("click", async () => {
+      const title = document.getElementById("title").value.trim();
+      const author = document.getElementById("author").value.trim();
+      const price = parseFloat(document.getElementById("price").value);
+      const coverImageURL = document.getElementById("cover").value.trim();
+
+      if (!title || !author || !price || !coverImageURL) {
+        alert("All fields are required!");
+        return;
+      }
+
+      await booksCollection.add({ title, author, price, coverImageURL });
+
+      // Clear form
+      document.getElementById("title").value = "";
+      document.getElementById("author").value = "";
+      document.getElementById("price").value = "";
+      document.getElementById("cover").value = "";
+    });
+
+  </script>
+
+</body>
+</html>
